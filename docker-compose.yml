@@ -1,0 +1,33 @@
+name: image-upscaler
+
+services:
+  upscaler-cuda:
+    build:
+      context: .
+      args:
+        VARIANT: cuda
+    image: image-upscaler:cuda
+    container_name: image_upscaler_cuda
+    ports:
+      - "8000:8000"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - capabilities: ["gpu"]   # NVIDIA Container Toolkit
+    environment:
+      - UPSCALER_TILE_SIZE=256
+    restart: unless-stopped
+
+  upscaler-cpu:
+    build:
+      context: .
+      args:
+        VARIANT: cpu
+    image: image-upscaler:cpu
+    container_name: image_upscaler_cpu
+    ports:
+      - "8001:8000"
+    environment:
+      - UPSCALER_TILE_SIZE=256
+    restart: unless-stopped

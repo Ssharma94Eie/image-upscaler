@@ -1,0 +1,133 @@
+# =============================================================================
+# Image Upscaler — .gitignore
+# =============================================================================
+# Anything that can be regenerated, downloaded, or is per-machine stays out.
+# If in doubt: ignore locally, then `git add -f` if you really need to track.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Python — bytecode, virtualenvs, packaging
+# -----------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+.eggs/
+build/
+dist/
+*.whl
+*.tar.gz
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+.python-version
+
+# pyenv / pipenv / poetry
+Pipfile.lock
+poetry.lock
+
+# -----------------------------------------------------------------------------
+# Model weights, caches, runtime artefacts
+# -----------------------------------------------------------------------------
+# ONNX + CoreML packages are huge (60-120 MB each) and downloaded at runtime.
+# Use scripts/download_model.py to fetch them.
+models/*.onnx
+models/*.onnx.bak
+models/*.pth
+models/*.pt
+models/*.bin
+models/*.safetensors
+models/*.mlpackage/Data/
+models/*.mlpackage/Manifest.json
+models/*.mlmodelc/
+
+# HuggingFace + transformers caches
+hf_cache/
+.cache/
+huggingface/
+transformers_cache/
+
+# -----------------------------------------------------------------------------
+# Test / output / scratch
+# -----------------------------------------------------------------------------
+outputs/
+test_outputs/
+*.out
+*.tmp
+*.bak
+*.swp
+*.swo
+*~
+.cache/
+
+# pytest / coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.mypy_cache/
+.ruff_cache/
+
+# -----------------------------------------------------------------------------
+# Editor / IDE / OS
+# -----------------------------------------------------------------------------
+.vscode/
+.idea/
+*.iml
+*.sublime-project
+*.sublime-workspace
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+._*
+
+# -----------------------------------------------------------------------------
+# Logs, env, secrets
+# -----------------------------------------------------------------------------
+*.log
+logs/
+.env
+.env.local
+.env.*.local
+.envrc
+*.pem
+*.key
+secrets/
+
+# -----------------------------------------------------------------------------
+# Node / web (only if you add a frontend; harmless otherwise)
+# -----------------------------------------------------------------------------
+node_modules/
+.next/
+.nuxt/
+.parcel-cache/
+
+# -----------------------------------------------------------------------------
+# Project-specific
+# -----------------------------------------------------------------------------
+# TRT engine cache (worker side, lives in named vol — never on host)
+trt_cache/
+*.engine
+*.trt
+
+# Image samples used in tests
+tests/fixtures/*.png
+tests/fixtures/*.jpg
+!tests/fixtures/.gitkeep
+
+# uv / ruff artefacts
+uv.lock
+
+# -----------------------------------------------------------------------------
+# Force-add: directories whose *contents* are ignored but the dir itself
+# must exist after a fresh clone so the app can write into them
+# -----------------------------------------------------------------------------
+# Use `git add -f models/.gitkeep` once if you want the empty dir committed.
+# (We don't auto-create .gitkeep; the runtime creates the dir on first use.)

@@ -1,0 +1,22 @@
+# Web layer
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+python-multipart==0.0.12
+
+# Inference
+# onnxruntime: CPU build works on every platform.
+# onnxruntime-gpu: only install on NVIDIA hosts (see Dockerfile).
+# We keep a CPU-only dep here so local Mac installs `pip install -r requirements.txt` just works.
+onnxruntime==1.19.2
+
+# Image processing
+numpy==1.26.4
+pillow==10.4.0
+
+# Config
+pydantic==2.9.2
+pydantic-settings==2.5.2
+
+# Dev / tooling (optional — `pip install -r requirements-dev.txt`)
+# pytest==8.3.3
+# httpx==0.27.2

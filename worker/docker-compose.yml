@@ -1,0 +1,150 @@
+# docker-compose for the GPU worker (RTX 3070 / NVIDIA host).
+#
+# Two profiles are provided:
+#
+#   worker-dev   (default)  Bind-mounts ./worker and ../app into the container
+#                            so `git pull && docker compose restart worker`
+#                            picks up code changes — no image rebuild needed.
+#                            Use this on the VM where you iterate.
+#
+#   worker-build            Uses the baked image from worker/Dockerfile with
+#                            nothing mounted (apart from the TRT cache).
+#                            Use this for production / shipping, or when
+#                            worker/requirements.txt changes.
+#
+# Quick start:
+#   cd worker
+#   docker compose up -d worker-dev          # bind-mount dev workflow
+#   docker compose logs -f worker-dev
+#   curl http://localhost:9000/health
+#
+# Update code on the VM (no rebuild required for .py changes):
+#   git pull
+#   docker compose restart worker-dev
+#
+# Switch to the baked build (e.g. after adding a pip dep):
+#   docker compose --profile build up -d worker-build
+#
+# On the Mac-side dispatcher, set:
+#   export UPSCALER_REMOTE_WORKER_URL=http://gpu-vm.local:9000
+#   uvicorn app.main:app --port 8000
+
+name: image-upscaler-worker
+
+# Named volume for TensorRT engine cache. Survives `docker compose down`
+# (without the -v flag) so the engine isn't recompiled every restart.
+volumes:
+  trt_cache:
+  onnx_models:
+
+# Default model / port / tile-size. Override per-environment with .env.
+x-worker-env: &worker-env
+  PYTHONUNBUFFERED: "1"
+  ORT_TENSORRT_CACHE_PATH: /tmp/trt_cache
+  ORT_TENSORRT_FP16_ENABLE: "1"
+  UPSCALER_MODEL: ${UPSCALER_MODEL:-swinir-l}
+  UPSCALER_MODEL_PATH: /app/models/${UPSCALER_MODEL_PATH_FILENAME:-swinir-realsr-x4.onnx}
+  UPSCALER_TRT_CACHE: /tmp/trt_cache
+  # Log every tile's latency for nvidia-smi correlation.
+  UPSCALER_LOG_LEVEL: ${UPSCALER_LOG_LEVEL:-INFO}
+
+services:
+
+  # ---- Dev workflow -------------------------------------------------------
+  # Bind-mount the source so changes are picked up on `docker compose restart`.
+  # Only `worker/requirements.txt` changes require a rebuild — see `make rebuild`.
+  worker-dev:
+    profiles: ["dev", "default"]
+    build:
+      context: ..
+      dockerfile: worker/Dockerfile
+      # Cache busting: tag the image with the requirements hash so deps change
+      # ⇒ image rebuilt automatically. Otherwise the same tag is reused.
+      args:
+        - REQS_HASH
+    image: image-upscaler-worker:dev
+    container_name: image-upscaler-worker-dev
+    runtime: nvidia                    # nvidia-container-toolkit
+    ports:
+      - "${WORKER_PORT:-9000}:9000"
+    volumes:
+      # Source bind-mounts — only need to restart the container, no rebuild.
+      - ./server.py:/app/server.py:ro
+      - ./download_model.py:/app/download_model.py:ro
+      - ./requirements.txt:/app/requirements.txt:ro
+      - ../app:/app/app:ro
+      # Persistent engine + model caches across restarts.
+      - trt_cache:/tmp/trt_cache
+      - onnx_models:/app/models
+    environment:
+      <<: *worker-env
+    # Restart unless explicitly stopped. If you want `git pull` to fully reload
+    # (cold TensorRT cache, etc.), use `docker compose restart worker-dev`.
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 180s              # TRT engine build can take ~3 min
+      retries: 3
+    # Drop privileges; the nvidia runtime still has GPU access.
+    user: "0:0"
+    # Show GPU stats in `docker stats`.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # ---- Production-style baked image ---------------------------------------
+  # Same as `worker-dev` but no bind mounts — uses everything baked into the
+  # image. Activate with `docker compose --profile build up -d worker-build`.
+  worker-build:
+    profiles: ["build"]
+    build:
+      context: ..
+      dockerfile: worker/Dockerfile
+    image: image-upscaler-worker:latest
+    container_name: image-upscaler-worker-build
+    runtime: nvidia
+    ports:
+      - "${WORKER_PORT:-9000}:9000"
+    volumes:
+      - trt_cache:/tmp/trt_cache
+      - onnx_models:/app/models
+    environment:
+      <<: *worker-env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 180s
+      retries: 3
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # ---- Optional nvidia-smi sidecar ----------------------------------------
+  # Useful for verifying the worker is actually using the GPU. Access:
+  #   docker compose exec nvidia-smi nvidia-smi
+  nvidia-smi:
+    profiles: ["tools"]
+    image: nvidia/cuda:12.1.1-base-ubuntu22.04
+    runtime: nvidia
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    entrypoint: ["nvidia-smi"]
+    command: ["-L"]
+    restart: "no"

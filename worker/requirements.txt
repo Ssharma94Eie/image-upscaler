@@ -1,0 +1,18 @@
+# GPU worker dependencies — install on the RTX 3070 host (with CUDA 12.x driver).
+#
+#   pip install -r worker/requirements.txt
+#
+# or build the Dockerfile which does it for you.
+
+# CUDA-12 build of ONNX Runtime (bundles TensorRT EP).
+# Pinned against CUDA 12.x runtime — works on RTX 30/40 series.
+onnxruntime-gpu==1.19.2
+
+# Same web/image stack as the Mac side so requests parse identically.
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+Pillow==10.4.0
+numpy==1.26.4
+pydantic==2.9.2
+pydantic-settings==2.5.2
+httpx==0.27.2
